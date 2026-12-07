@@ -943,6 +943,7 @@ export function useSecondScreenController(deps: SecondScreenControllerDeps) {
             height: h,
             hiDPI,
             refreshRate: fps,
+            position: secondScreenRef.current.position,
             extraModes: targetOrientModes,
           })
           const swW = Number(sw?.logicalWidth || 0)
@@ -1041,6 +1042,7 @@ export function useSecondScreenController(deps: SecondScreenControllerDeps) {
             height: h,
             refreshRate: fps,
             hiDPI,
+            position: secondScreenRef.current.position,
             name: 'EasyRemote 无线副屏',
             extraModes,
           })
@@ -1213,6 +1215,7 @@ export function useSecondScreenController(deps: SecondScreenControllerDeps) {
             height: h,
             refreshRate: fps,
             hiDPI,
+            position: secondScreenRef.current.position,
             name: 'EasyRemote 无线副屏',
           })
           if (vres.ok && vres.displayId) {

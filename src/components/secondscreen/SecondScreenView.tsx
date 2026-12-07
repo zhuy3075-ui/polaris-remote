@@ -74,8 +74,9 @@ export const SecondScreenView: React.FC = () => {
     pushToast,
   } = useApp()
 
-  const [presetId, setPresetId] = useState('auto')
-  const [hiDPI, setHiDPI] = useState(true)
+  const isWindowsHost = typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent || '')
+  const [presetId, setPresetId] = useState(isWindowsHost ? 'fhd' : 'auto')
+  const [hiDPI, setHiDPI] = useState(!isWindowsHost)
   const [codec, setCodec] = useState<'jpeg' | 'h264'>('h264')
   const [coveLight, setCoveLight] = useState<'warm' | 'cool'>('warm')
   const [copied, setCopied] = useState(false)
@@ -175,7 +176,9 @@ export const SecondScreenView: React.FC = () => {
         <div>
           <h1 className="er-t-page text-[var(--er-text)]">无线副屏</h1>
           <p className="mt-1 text-[13px] xl:text-[14px] text-[var(--er-text-2)]">
-            CGVirtualDisplay 原生虚拟显示器 · 支持在 macOS「系统设置 → 显示器」中直接调缩放并实时同步
+            {isWindowsHost
+              ? 'Windows 原生虚拟拓展屏 · DXGI 零延迟 H.264 推流，支持电视 / 平板低延迟无线扩展'
+              : 'CGVirtualDisplay 原生虚拟显示器 · 支持在 macOS「系统设置 → 显示器」中直接调缩放并实时同步'}
           </p>
         </div>
 
@@ -390,7 +393,9 @@ export const SecondScreenView: React.FC = () => {
                 开启无线副屏生成配对二维码
               </div>
               <p className="mt-1.5 max-w-xs text-[12px] leading-relaxed text-[var(--er-text-3)]">
-                将在 macOS 注册 CGVirtualDisplay 虚拟屏，并生成零安装网页访问链接。
+                {isWindowsHost
+                  ? '将在 Windows 创建独立虚拟拓展屏，支持电视端 Polaris TV 直连或网页扫码接入。'
+                  : '将在 macOS 注册 CGVirtualDisplay 虚拟屏，并生成零安装网页访问链接。'}
               </p>
               <button
                 type="button"
@@ -448,7 +453,25 @@ export const SecondScreenView: React.FC = () => {
               variant="sky"
               ariaLabel="副屏相对位置"
               value={secondScreen.position === 'left' ? 'left' : 'right'}
-              onChange={(pos) => setSecondScreen((p) => ({ ...p, position: pos }))}
+              onChange={(pos) => {
+                setSecondScreen((p) => ({ ...p, position: pos }))
+                if (isWindowsHost && secondScreen.active && secondScreen.virtualDisplayId && window.easyRemoteNative?.switchVirtualDisplayMode) {
+                  void window.easyRemoteNative
+                    .switchVirtualDisplayMode({
+                      displayId: secondScreen.virtualDisplayId,
+                      width: activeW,
+                      height: activeH,
+                      refreshRate: secondScreen.frameRate,
+                      position: pos,
+                    })
+                    .then((res) => {
+                      if (res?.ok) {
+                        pushToast('success', `已将电视拓展屏切换至主屏${pos === 'left' ? '左侧' : '右侧'}`)
+                      }
+                    })
+                    .catch(() => {})
+                }
+              }}
               options={[
                 { value: 'left', label: '左侧' },
                 { value: 'right', label: '右侧' },

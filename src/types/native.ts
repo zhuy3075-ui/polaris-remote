@@ -317,8 +317,8 @@ export interface EasyRemoteNativeBridge {
   setPrivacyUnlockShortcut?: (shortcut: string) => Promise<{ ok: boolean; shortcut: string }>
   onPrivacyDismissed: (cb: (payload: { reason: string }) => void) => () => void
   setSystemMute: (muted: boolean) => Promise<{ ok: boolean; muted?: boolean }>
-  createVirtualDisplay: (opts: { width: number; height: number; refreshRate?: number; hiDPI?: boolean; name?: string; extraModes?: Array<{ width: number; height: number }> }) => Promise<{ ok: boolean; displayId?: number; logicalWidth?: number; logicalHeight?: number; pixelWidth?: number; pixelHeight?: number; actualHiDPI?: boolean; error?: string }>
-  switchVirtualDisplayMode?: (opts: { displayId: number; width: number; height: number; hiDPI?: boolean; refreshRate?: number; extraModes?: Array<{ width: number; height: number }> }) => Promise<{ ok: boolean; ready?: boolean; displayId?: number; logicalWidth?: number; logicalHeight?: number; pixelWidth?: number; pixelHeight?: number; actualHiDPI?: boolean; error?: string }>
+  createVirtualDisplay: (opts: { width: number; height: number; refreshRate?: number; hiDPI?: boolean; name?: string; position?: 'left' | 'right' | 'top'; extraModes?: Array<{ width: number; height: number }> }) => Promise<{ ok: boolean; displayId?: number; logicalWidth?: number; logicalHeight?: number; pixelWidth?: number; pixelHeight?: number; actualHiDPI?: boolean; error?: string }>
+  switchVirtualDisplayMode?: (opts: { displayId: number; width: number; height: number; hiDPI?: boolean; refreshRate?: number; position?: 'left' | 'right' | 'top'; extraModes?: Array<{ width: number; height: number }> }) => Promise<{ ok: boolean; ready?: boolean; displayId?: number; logicalWidth?: number; logicalHeight?: number; pixelWidth?: number; pixelHeight?: number; actualHiDPI?: boolean; error?: string }>
   removeVirtualDisplay: (displayId?: number) => Promise<{ ok: boolean; virtualCount?: number }>
   onVirtualDisplayMetricsChanged?: (
     cb: (payload: {

@@ -4,6 +4,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { spawn } = require('node:child_process')
 const WebSocket = require('ws')
+const { WinSecondScreenManager } = require('./winSecondScreenEngine.cjs')
 
 class HostAgent {
   constructor({
@@ -54,6 +55,7 @@ class HostAgent {
     this.subsystemsPromise = null
     this.coreSubsystemsPromise = null
     this.platformProvider = null
+    this.winSecondScreen = process.platform === 'win32' ? new WinSecondScreenManager(this.appRoot) : null
   }
 
   async ensureCoreSubsystems() {
@@ -233,6 +235,21 @@ class HostAgent {
   }
 
   sendHelperCommand(rawCmd) {
+    if (process.platform === 'win32' && this.winSecondScreen && rawCmd && typeof rawCmd === 'object') {
+      const t = rawCmd.type
+      if (t === 'create_virtual_display') {
+        return this.winSecondScreen.createVirtualDisplay(rawCmd)
+      }
+      if (t === 'switch_virtual_display_mode' || t === 'update_virtual_display_settings') {
+        return this.winSecondScreen.switchVirtualDisplayMode(rawCmd)
+      }
+      if (t === 'remove_virtual_display') {
+        return this.winSecondScreen.removeVirtualDisplay(rawCmd.displayId)
+      }
+      if (t === 'list_virtual_displays') {
+        return this.winSecondScreen.listVirtualDisplays()
+      }
+    }
     const cmd = this.platformProvider?.normalizeInputCommand
       ? this.platformProvider.normalizeInputCommand(rawCmd)
       : rawCmd
@@ -324,7 +341,7 @@ class HostAgent {
         isElectron: true,
         platform: metrics.platform,
         allowH265: policy.allowH265,
-        hasVirtualDisplay: process.platform === 'darwin',
+        hasVirtualDisplay: process.platform === 'darwin' || Boolean(this.winSecondScreen?.isVddAvailable()),
         hasTmux: tmuxEnv.hasTmux,
       }),
       deviceIdentity: (() => {
@@ -1492,8 +1509,9 @@ class HostAgent {
     if (process.platform !== 'darwin' && process.platform !== 'win32') {
       return { ok: false, error: 'native_media_engine_unsupported_platform' }
     }
+    const useWinFfmpegEngine = process.platform === 'win32' && Boolean(this.winSecondScreen)
     const bin = this.getMediaEnginePath()
-    if (!fs.existsSync(bin)) {
+    if (!useWinFfmpegEngine && !fs.existsSync(bin)) {
       return { ok: false, error: 'media_engine_binary_missing' }
     }
 
@@ -1527,7 +1545,18 @@ class HostAgent {
       '--quality', String(quality),
     ]
 
-    const proc = spawn(bin, args, { stdio: ['pipe', 'pipe', 'pipe'] })
+    const proc = useWinFfmpegEngine
+      ? this.winSecondScreen.spawnCaptureHandle({
+          displayId,
+          width,
+          height,
+          fps,
+          bitrate,
+          codec,
+          showsCursor,
+          quality,
+        })
+      : spawn(bin, args, { stdio: ['pipe', 'pipe', 'pipe'] })
     const magic = Buffer.from([0x45, 0x52])
     let pending = Buffer.alloc(0)
     let scratch = Buffer.alloc(0)
@@ -1589,6 +1618,7 @@ class HostAgent {
         this.secondScreenSockets.set(streamId, entry)
         dws.on('open', () => {
           dws._socket?.setNoDelay?.(true)
+          this.requestNativeKeyframe(streamId)
         })
         dws.on('message', (raw) => {
           try {
@@ -2032,6 +2062,7 @@ class HostAgent {
     for (const sock of this.remoteSockets.values()) sock.destroy()
     this.remoteSockets.clear()
     if (this.helperProc) this.helperProc.kill()
+    await this.winSecondScreen?.dispose()
   }
 }
 

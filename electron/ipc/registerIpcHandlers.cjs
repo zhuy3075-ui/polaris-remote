@@ -743,6 +743,17 @@ function registerIpcHandlers(deps) {
   })
 
   ipcMain.handle(IPC_CHANNELS.SWITCH_VIRTUAL_DISPLAY_MODE, async (_ev, opts = {}) => {
+    if (process.platform === 'win32') {
+      const hostAgent = getHostAgent()
+      return hostAgent.sendHelperCommand({
+        type: 'switch_virtual_display_mode',
+        displayId: Number(opts?.displayId || 0),
+        width: Number(opts?.width || 1920),
+        height: Number(opts?.height || 1080),
+        refreshRate: Number(opts?.refreshRate || 60),
+        position: opts?.position,
+      })
+    }
     if (process.platform !== 'darwin') {
       return { ok: false, error: 'darwin_only' }
     }

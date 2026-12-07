@@ -253,9 +253,14 @@ export function createSecondScreenHub({
   }
 
   function notifyHosts(payload) {
+    let sent = 0
     for (const peer of getHostPeers() || []) {
-      if (peer?.ws) sendJson(peer.ws, payload)
+      if (peer?.ws && peer.ws.readyState === peer.ws.OPEN) {
+        sendJson(peer.ws, payload)
+        sent += 1
+      }
     }
+    return sent
   }
 
   function dropPendingPair(pairId, { notify = true } = {}) {
@@ -380,8 +385,8 @@ export function createSecondScreenHub({
       approved: Boolean(entry.approvedUntil),
       hubVersion,
     })
-    if (!existing) {
-      notifyHosts({
+    if (!existing || !entry.notifiedHosts) {
+      const sent = notifyHosts({
         type: WS_TYPES.SECOND_SCREEN_PAIR_REQUEST,
         pairId: entry.pairId,
         pairCode: entry.pairCode,
@@ -389,6 +394,7 @@ export function createSecondScreenHub({
         deviceLabel: String(entry.screen?.deviceLabel || '').slice(0, 64),
         expiresAt: entry.expiresAt,
       })
+      if (sent > 0) entry.notifiedHosts = true
     }
   }
 

@@ -235,7 +235,7 @@ class MfHardwareEncoder {
       VARIANT varBitrate{};
       varBitrate.vt = VT_UI4;
       varBitrate.ulVal = cfg.bitrate;
-      codecApi->SetValue(&CODECAPI_AVEncCommonMeanBitrate, &varBitrate);
+      codecApi->SetValue(&CODECAPI_AVEncCommonMeanBitRate, &varBitrate);
     }
 
     ComPtr<IMFMediaType> outType;

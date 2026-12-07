@@ -299,7 +299,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 target = sp.getString(KEY_LAST_SERVER, "");
             }
             if (target == null || target.isEmpty()) {
-                setWaitingStatus("暂未发现 Polaris 宿主机", "请在 Mac 上开启 Polaris，2 秒后自动重试...");
+                setWaitingStatus("暂未发现 Polaris 宿主机", "请在电脑上开启 Polaris，2 秒后自动重试...");
                 reconnectSoon(2000);
                 return;
             }
@@ -441,7 +441,13 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     mainHandler.post(this::updateHudText);
                 } else {
                     activeToken = "";
-                    setWaitingStatus("等待 Mac 端开启「无线副屏」...", "开启后电视将自动上屏");
+                    String pairCode = msg.optString("pairCode", "");
+                    boolean approved = msg.optBoolean("approved", false);
+                    if (!pairCode.isEmpty() && !approved) {
+                        setWaitingStatus("等待电脑端确认接入 · 配对码 " + pairCode, "请在电脑 Polaris「无线副屏」中点击允许此电视接入");
+                    } else {
+                        setWaitingStatus("等待电脑端开启「无线副屏」...", "开启后电视将自动上屏");
+                    }
                     mainHandler.postDelayed(() -> {
                         if (!destroyed && wsClient != null) sendJoinOrResize("second_screen:join");
                     }, 2000);
@@ -458,12 +464,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 activeToken = "";
                 hasRenderedFrame = false;
                 releaseMediaCodec();
-                setWaitingStatus("Mac 已关闭无线副屏", "再次开启副屏后将自动重连...");
+                setWaitingStatus("电脑已关闭无线副屏", "再次开启副屏后将自动重连...");
                 mainHandler.postDelayed(() -> {
                     if (!destroyed && wsClient != null) sendJoinOrResize("second_screen:join");
                 }, 2000);
             } else if ("second_screen:error".equals(type)) {
-                setWaitingStatus("宿主机采集异常", msg.optString("message", "请检查 Mac 屏幕录制权限"));
+                setWaitingStatus("宿主机采集异常", msg.optString("message", "请检查电脑端屏幕采集状态"));
             } else if ("second_screen:frame".equals(type)) {
                 String b64 = msg.optString("base64", "");
                 String dataUrl = msg.optString("dataUrl", "");
@@ -714,12 +720,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     return;
                 }
                 releaseMediaCodec();
-                int initW = Math.max(3840, physWidth);
-                int initH = Math.max(2160, physHeight);
+                int initW = Math.max(1920, physWidth);
+                int initH = Math.max(1080, physHeight);
                 MediaFormat fmt = MediaFormat.createVideoFormat(mime, initW, initH);
                 fmt.setInteger(MediaFormat.KEY_MAX_WIDTH, initW);
                 fmt.setInteger(MediaFormat.KEY_MAX_HEIGHT, initH);
-                fmt.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 4 * 1024 * 1024);
+                fmt.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 2 * 1024 * 1024);
                 if (parsed != null && parsed.csd0 != null) {
                     fmt.setByteBuffer("csd-0", ByteBuffer.wrap(parsed.csd0));
                     lastCsd0 = parsed.csd0;
@@ -727,6 +733,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 if (parsed != null && parsed.csd1 != null) {
                     fmt.setByteBuffer("csd-1", ByteBuffer.wrap(parsed.csd1));
                     lastCsd1 = parsed.csd1;
+                }
+                if (Build.VERSION.SDK_INT >= 23) {
+                    try { fmt.setInteger(MediaFormat.KEY_OPERATING_RATE, 120); } catch (Throwable ignored) {}
                 }
                 if (Build.VERSION.SDK_INT >= 30) {
                     fmt.setInteger(MediaFormat.KEY_LOW_LATENCY, 1);
